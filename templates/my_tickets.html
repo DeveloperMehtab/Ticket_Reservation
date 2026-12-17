@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="header-row">
+    <div>
+      <h2>🎟️ My Tickets</h2>
+      <p class="muted">Access your generated QR digital tickets, check admission status, or print physical tickets anytime.</p>
+    </div>
+    <a href="{{ url_for('dashboard') }}" class="btn-primary">Book More Tickets</a>
+  </div>
+
+  {% if tickets %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ticket ID</th>
+            <th>Booking Ref</th>
+            <th>Movie &amp; Screen</th>
+            <th>Show Date &amp; Time</th>
+            <th>Seat &amp; Class</th>
+            <th>Ticket Price</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in tickets %}
+            <tr>
+              <td><code>{{ t.ticket_id }}</code></td>
+              <td>
+                <a href="{{ url_for('booking_confirmation', booking_ref=t.booking_ref) }}" style="font-weight:700; color:#2563eb; text-decoration:none;">
+                  {{ t.booking_ref }}
+                </a>
+              </td>
+              <td>
+                <strong>{{ t.movie_title }}</strong><br />
+                <span class="muted">{{ t.screen_name }}</span>
+              </td>
+              <td>
+                {{ t.show_date }}<br />
+                <span class="muted">{{ t.show_time }}</span>
+              </td>
+              <td>
+                <strong>{{ t.seat_code }}</strong><br />
+                <span class="muted">{{ t.seat_class }}</span>
+              </td>
+              <td><strong>₹{{ t.ticket_price|int }}</strong></td>
+              <td>
+                {% if t.status == 'VALID' %}
+                  <span class="ticket-status-pill table-badge-valid">VALID</span>
+                {% elif t.status == 'USED' %}
+                  <span class="ticket-status-pill table-badge-used">USED</span>
+                  {% if t.checked_in_at %}
+                    <div class="muted" style="font-size:0.75rem; margin-top:3px;">{{ t.checked_in_at }}</div>
+                  {% endif %}
+                {% elif t.status == 'CANCELLED' %}
+                  <span class="ticket-status-pill table-badge-cancelled">CANCELLED</span>
+                {% else %}
+                  <span class="ticket-status-pill">{{ t.status }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <a href="{{ url_for('view_ticket', ticket_id=t.ticket_id) }}" class="btn-primary btn-sm">View Ticket</a>
+                  <a href="{{ url_for('view_ticket', ticket_id=t.ticket_id, print=1) }}" class="btn-secondary btn-sm">Print Ticket</a>
+                  <a href="{{ url_for('download_ticket_pdf', ticket_id=t.ticket_id) }}" class="btn-secondary btn-sm">PDF</a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted" style="margin-top:14px;">
+      You do not have any digital QR tickets yet.
+      <a href="{{ url_for('dashboard') }}">Browse upcoming shows</a> to reserve seats and receive instant QR tickets.
+    </p>
+  {% endif %}
+
+  {% if legacy_bookings %}
+    <div class="alert alert-info" style="margin-top:18px; margin-bottom:0;">
+      <strong>Note on Older Reservations:</strong>
+      You have {{ legacy_bookings|length }} reservation(s) created before QR ticketing was enabled
+      ({% for lb in legacy_bookings %}{{ lb.booking_ref }}{% if not loop.last %}, {% endif %}{% endfor %}).
+      They remain valid in <a href="{{ url_for('my_bookings') }}">My Reservations</a>.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

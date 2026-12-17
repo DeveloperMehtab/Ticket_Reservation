@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card narrow-card">
+  <h2>🔐 Staff Entry Verification Login</h2>
+  <p class="muted">Authorized cinema gate staff only. Ordinary customer accounts cannot access ticket check-in.</p>
+
+  <form method="POST" action="{{ url_for('staff_login') }}">
+    <label>Staff Username</label>
+    <input type="text" name="username" placeholder="staff" required />
+
+    <label>Staff Password</label>
+    <input type="password" name="password" placeholder="Enter staff password" required />
+
+    <button type="submit" class="btn-primary full-width">Sign In to Verification Gate</button>
+  </form>
+
+  <div class="card sub-card" style="margin-top:16px; margin-bottom:0; padding:12px;">
+    <div class="muted" style="font-size:0.84rem;">
+      <strong>Demo Staff Credentials (Viva / Testing):</strong><br />
+      Username: <code>staff</code> &nbsp;|&nbsp; Password: <code>staff123</code>
+    </div>
+  </div>
+</div>
+{% endblock %}

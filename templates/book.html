@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Select Seats &amp; Complete Reservation</h2>
+  <p>
+    <strong>{{ show.movie_title }}</strong> &bull; {{ show.screen_name }} &bull;
+    <strong>{{ show.show_date }}</strong> at <strong>{{ show.show_time }}</strong>
+  </p>
+  <p class="muted">You can select seats from one or multiple classes (Platinum, Gold, Silver) for this show. Only the 50% online seat quota is displayed.</p>
+
+  <form method="POST" id="bookingForm">
+    <div class="screen-banner">SCREEN THIS WAY</div>
+
+    {% for group in seat_groups %}
+      <div class="class-block">
+        <h4>{{ group.class_name }} Class — ₹{{ group.fare|int }} per seat <span class="muted">({{ group.online_seats }} of {{ group.total_class_seats }} seats open online)</span></h4>
+        <div class="seat-row">
+          {% for seat in group.seats %}
+            <label class="seat-box {% if seat.booked %}booked{% endif %}">
+              <input type="checkbox" name="seats" value="{{ seat.code }}" data-fare="{{ group.fare }}" {% if seat.booked %}disabled{% endif %} onchange="updateTotal()" />
+              <span>{{ seat.code }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+
+    <div class="checkout-grid">
+      <div class="card sub-card">
+        <h3>1. Ticket Transfer Mode</h3>
+        <label class="radio-row">
+          <input type="radio" name="delivery_mode" value="counter" checked onchange="toggleAddress(); updateTotal();" />
+          <span><strong>Box-Office Counter Collection</strong> (Free — ₹0)</span>
+        </label>
+        <label class="radio-row">
+          <input type="radio" name="delivery_mode" value="courier" onchange="toggleAddress(); updateTotal();" />
+          <span><strong>Courier Delivery</strong> (+₹50 delivery charge)</span>
+        </label>
+
+        <div id="addressBox" style="display:none; margin-top:10px;">
+          <label>Courier Delivery Address</label>
+          <textarea name="delivery_address" rows="2" placeholder="Enter full street address and PIN code"></textarea>
+        </div>
+
+        <div class="fare-summary">
+          <div>Selected Seats: <strong id="seatCount">0</strong></div>
+          <div>Ticket Fare: <strong>₹<span id="ticketFare">0</span></strong></div>
+          <div>Transfer Charge: <strong>₹<span id="deliveryFare">0</span></strong></div>
+          <div class="total-line">Total Payable: <strong>₹<span id="grandTotal">0</span></strong></div>
+        </div>
+      </div>
+
+      <div class="card sub-card">
+        <h3>2. Credit Card Payment (Encrypted)</h3>
+        <label>Cardholder Name</label>
+        <input type="text" name="card_holder" placeholder="Name on card" required />
+
+        <label>Credit Card Number</label>
+        <input type="text" name="card_number" maxlength="19" placeholder="1234 5678 9012 3456" required />
+
+        <div class="two-col">
+          <div>
+            <label>Expiry (MM/YY)</label>
+            <input type="text" name="card_expiry" placeholder="08/29" required />
+          </div>
+          <div>
+            <label>CVV</label>
+            <input type="password" name="card_cvv" maxlength="4" placeholder="123" required />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary full-width" style="margin-top:12px;">Confirm &amp; Pay</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<script>
+  function toggleAddress() {
+    const mode = document.querySelector('input[name="delivery_mode"]:checked').value;
+    document.getElementById('addressBox').style.display = mode === 'courier' ? 'block' : 'none';
+  }
+
+  function updateTotal() {
+    const checked = document.querySelectorAll('input[name="seats"]:checked');
+    let ticketTotal = 0;
+    checked.forEach(cb => {
+      ticketTotal += parseFloat(cb.getAttribute('data-fare'));
+    });
+    const mode = document.querySelector('input[name="delivery_mode"]:checked').value;
+    const delivery = mode === 'courier' ? 50 : 0;
+
+    document.getElementById('seatCount').innerText = checked.length;
+    document.getElementById('ticketFare').innerText = ticketTotal;
+    document.getElementById('deliveryFare').innerText = delivery;
+    document.getElementById('grandTotal').innerText = ticketTotal + delivery;
+  }
+</script>
+{% endblock %}

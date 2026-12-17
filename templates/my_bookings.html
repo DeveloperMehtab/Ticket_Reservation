@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>My Current Reservations</h2>
+  {% if bookings %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ref ID</th>
+            <th>Movie &amp; Screen</th>
+            <th>Show Date &amp; Time</th>
+            <th>Seats &amp; Classes</th>
+            <th>Delivery Mode</th>
+            <th>Total Paid</th>
+            <th>Card</th>
+            <th>Digital Tickets</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in bookings %}
+            <tr>
+              <td><strong>{{ b.booking_ref }}</strong></td>
+              <td>{{ b.movie_title }}<br /><span class="muted">{{ b.screen_name }}</span></td>
+              <td>{{ b.show_date }}<br /><span class="muted">{{ b.show_time }}</span></td>
+              <td>{{ b.seats_json }}</td>
+              <td>
+                {{ b.delivery_mode }}
+                {% if b.delivery_address %}<br /><span class="muted">{{ b.delivery_address }}</span>{% endif %}
+              </td>
+              <td><strong>₹{{ b.total_amount|int }}</strong></td>
+              <td>{{ b.card_masked }}</td>
+              <td>
+                {% if b.ticket_count > 0 %}
+                  <a href="{{ url_for('booking_confirmation', booking_ref=b.booking_ref) }}" class="btn-primary btn-sm">View QR Tickets ({{ b.ticket_count }})</a>
+                {% else %}
+                  <span class="muted">Legacy booking</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">You have no reservations yet. <a href="{{ url_for('dashboard') }}">Browse shows to book tickets.</a></p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="header-row">
+    <div>
+      <h2>🚪 Cinema Entry Gate — QR Ticket Verification</h2>
+      <p class="muted">
+        Signed in as <strong>{{ session.get('staff_name') }}</strong> ({{ session.get('staff_username') }}).
+        Scan a customer's digital or printed QR code, or enter a Ticket ID manually as fallback.
+      </p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a href="{{ url_for('admin_ticket_verification') }}" class="btn-secondary btn-sm">Refresh Log</a>
+      <a href="{{ url_for('staff_logout') }}" class="btn-secondary btn-sm">Staff Logout</a>
+    </div>
+  </div>
+</div>
+
+<div class="verify-grid">
+  <!-- Left Column: Camera Scanner + Manual Fallback -->
+  <div class="card">
+    <h3>1. Scan QR Code or Enter Ticket Reference</h3>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+      <button type="button" id="startCamBtn" class="btn-primary btn-sm" onclick="startCameraScanner()">📷 Start Camera Scanner</button>
+      <button type="button" id="stopCamBtn" class="btn-secondary btn-sm" onclick="stopCameraScanner()" disabled>⏹ Stop Camera</button>
+    </div>
+
+    <div id="qr-reader"></div>
+    <div id="cameraStatus" class="alert alert-info" style="margin-top:12px; margin-bottom:14px;">
+      Camera idle. Click <strong>Start Camera Scanner</strong> or use manual verification below.
+    </div>
+
+    <hr style="border:none; border-top:1px solid #e2e8f0; margin:16px 0;" />
+
+    <form id="manualVerifyForm" onsubmit="submitManualVerification(event)">
+      <label for="manualInput">Manual Ticket ID or Verification Reference (Fallback)</label>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input
+          type="text"
+          id="manualInput"
+          placeholder="e.g. TKT-A1B2C3D4-P1 or CINEVERIFY|..."
+          style="flex:1; min-width:200px;"
+          required
+        />
+        <button type="submit" class="btn-primary">Verify Ticket</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Right Column: Live Verification Result & Staff Confirmation -->
+  <div class="card">
+    <h3>2. Verification Result &amp; Entry Approval</h3>
+
+    <div id="verifyResultBox" class="verify-result-box">
+      <h4 class="verify-banner-title" style="color:#475569;">Awaiting Scan or Ticket Input</h4>
+      <p class="muted" style="margin:0;">
+        Scan a ticket QR code or submit a Ticket ID. All checks are verified securely against the SQLite database.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <h3>Recent Gate Check-Ins</h3>
+  <div class="table-wrap">
+    <table id="recentCheckinsTable">
+      <thead>
+        <tr>
+          <th>Ticket ID</th>
+          <th>Booking Ref</th>
+          <th>Customer</th>
+          <th>Movie &amp; Screen</th>
+          <th>Seat</th>
+          <th>Checked In At</th>
+          <th>Verified By</th>
+        </tr>
+      </thead>
+      <tbody id="recentCheckinsBody">
+        {% if recent_checkins %}
+          {% for c in recent_checkins %}
+            <tr>
+              <td><code>{{ c.ticket_id }}</code></td>
+              <td>{{ c.booking_ref }}</td>
+              <td>{{ c.customer_name }}</td>
+              <td>{{ c.movie_title }} <span class="muted">({{ c.screen_name }})</span></td>
+              <td><strong>{{ c.seat_code }}</strong> ({{ c.seat_class }})</td>
+              <td>{{ c.checked_in_at }}</td>
+              <td>{{ c.checked_in_by }}</td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr id="noCheckinsRow">
+            <td colspan="7" class="muted">No tickets checked in yet.</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='html5-qrcode.min.js') }}"></script>
+<script>
+  let html5QrCode = null;
+  let scannerRunning = false;
+  let lastScannedText = "";
+  let lastScanTimestamp = 0;
+  let pendingVerification = null;
+
+  function setCameraStatus(message, type) {
+    const el = document.getElementById("cameraStatus");
+    el.className = "alert alert-" + type;
+    el.innerHTML = message;
+  }
+
+  async function startCameraScanner() {
+    if (scannerRunning) return;
+    if (typeof Html5Qrcode === "undefined") {
+      setCameraStatus("QR scanner library could not be loaded. Please use the manual Ticket ID fallback below.", "warning");
+      return;
+    }
+
+    try {
+      const devices = await Html5Qrcode.getCameras();
+      if (!devices || devices.length === 0) {
+        setCameraStatus("No camera device detected. Please use the manual Ticket ID / verification reference input below.", "warning");
+        document.getElementById("manualInput").focus();
+        return;
+      }
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("qr-reader");
+      }
+
+      await html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          const now = Date.now();
+          if (decodedText === lastScannedText && now - lastScanTimestamp < 3000) {
+            return;
+          }
+          lastScannedText = decodedText;
+          lastScanTimestamp = now;
+          document.getElementById("manualInput").value = decodedText;
+          verifyTicketOnBackend(decodedText);
+        },
+        () => {}
+      );
+
+      scannerRunning = true;
+      document.getElementById("startCamBtn").disabled = true;
+      document.getElementById("stopCamBtn").disabled = false;
+      setCameraStatus("Camera active — point a ticket QR code at the frame.", "success");
+    } catch (err) {
+      const msg = (err && err.message) ? err.message : String(err);
+      if (msg.toLowerCase().includes("permission") || msg.toLowerCase().includes("denied") || msg.toLowerCase().includes("notallowed")) {
+        setCameraStatus("Camera permission denied. Allow camera access or use the manual Ticket ID input below.", "danger");
+      } else {
+        setCameraStatus("Camera unavailable (" + escapeHtml(msg) + "). Use the manual Ticket ID fallback below.", "warning");
+      }
+      document.getElementById("manualInput").focus();
+    }
+  }
+
+  async function stopCameraScanner() {
+    if (!html5QrCode || !scannerRunning) return;
+    try {
+      await html5QrCode.stop();
+    } catch (e) {}
+    scannerRunning = false;
+    document.getElementById("startCamBtn").disabled = false;
+    document.getElementById("stopCamBtn").disabled = true;
+    setCameraStatus("Camera stopped. Click Start Camera Scanner to resume or use manual verification.", "info");
+  }
+
+  function submitManualVerification(event) {
+    event.preventDefault();
+    const val = document.getElementById("manualInput").value.trim();
+    if (!val) return;
+    verifyTicketOnBackend(val);
+  }
+
+  async function verifyTicketOnBackend(qrData) {
+    const box = document.getElementById("verifyResultBox");
+    box.className = "verify-result-box";
+    box.innerHTML = '<h4 class="verify-banner-title" style="color:#475569;">Verifying with server...</h4>';
+
+    try {
+      const resp = await fetch("{{ url_for('api_verify_ticket') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ qr_data: qrData })
+      });
+      const data = await resp.json();
+      renderVerificationResult(data, qrData);
+    } catch (err) {
+      box.className = "verify-result-box result-invalid";
+      box.innerHTML = '<h4 class="verify-banner-title">VERIFICATION REQUEST FAILED</h4><p>Could not reach the Flask server.</p>';
+    }
+  }
+
+  function renderVerificationResult(data, rawInput) {
+    const box = document.getElementById("verifyResultBox");
+    const state = data.state || "INVALID";
+    let cssClass = "result-invalid";
+    if (state === "VALID" || state === "CHECKED_IN") cssClass = "result-valid";
+    else if (state === "USED") cssClass = "result-used";
+    else if (state === "CANCELLED") cssClass = "result-cancelled";
+
+    box.className = "verify-result-box " + cssClass;
+
+    let html = `<h4 class="verify-banner-title">${escapeHtml(data.message || "INVALID TICKET - ENTRY DENIED")}</h4>`;
+    if (data.detail) {
+      html += `<p style="margin:0 0 10px;">${escapeHtml(data.detail)}</p>`;
+    }
+
+    if (data.ticket) {
+      const t = data.ticket;
+      html += `
+        <div class="verify-details-list">
+          <div><span class="ticket-field-label" style="color:#64748b;">Customer Name</span><strong>${escapeHtml(t.customer_name)}</strong></div>
+          <div><span class="ticket-field-label" style="color:#64748b;">Ticket ID</span><code>${escapeHtml(t.ticket_id)}</code></div>
+          <div><span class="ticket-field-label" style="color:#64748b;">Movie / Show</span><strong>${escapeHtml(t.movie_title)}</strong></div>
+          <div><span class="ticket-field-label" style="color:#64748b;">Cinema Screen</span><strong>${escapeHtml(t.screen_name)}</strong></div>
+          <div><span class="ticket-field-label" style="color:#64748b;">Seat Number</span><strong>${escapeHtml(t.seat_code)}</strong></div>
+          <div><span class="ticket-field-label" style="color:#64748b;">Seat Class</span><strong>${escapeHtml(t.seat_class)}</strong></div>
+          <div><span class="ticket-field-label" style="color:#64748b;">Show Date</span><strong>${escapeHtml(t.show_date)}</strong></div>
+          <div><span class="ticket-field-label" style="color:#64748b;">Show Time</span><strong>${escapeHtml(t.show_time)}</strong></div>
+          <div><span class="ticket-field-label" style="color:#64748b;">Ticket Status</span><strong>${escapeHtml(t.status)}</strong></div>
+          <div><span class="ticket-field-label" style="color:#64748b;">Verification Mode</span><span>${escapeHtml(t.verification_mode || "")}</span></div>
+        </div>
+      `;
+    }
+
+    if (state === "VALID" && data.ticket) {
+      pendingVerification = { ticket_id: data.ticket.ticket_id, qr_data: rawInput };
+      html += `
+        <button type="button" id="confirmCheckinBtn" class="btn-approve-checkin" onclick="confirmCheckIn()">
+          ✅ Confirm Entry &amp; Mark Ticket as USED
+        </button>
+      `;
+    } else {
+      pendingVerification = null;
+    }
+
+    box.innerHTML = html;
+  }
+
+  async function confirmCheckIn() {
+    if (!pendingVerification) return;
+    const btn = document.getElementById("confirmCheckinBtn");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Confirming Entry...";
+    }
+
+    try {
+      const resp = await fetch("{{ url_for('api_checkin_ticket') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(pendingVerification)
+      });
+      const data = await resp.json();
+      renderVerificationResult(data, pendingVerification.qr_data);
+
+      if (data.ok && data.ticket) {
+        prependCheckinRow(data.ticket);
+      }
+    } catch (err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "✅ Confirm Entry & Mark Ticket as USED";
+      }
+      alert("Network error while confirming check-in. Please retry.");
+    }
+  }
+
+  function prependCheckinRow(t) {
+    const tbody = document.getElementById("recentCheckinsBody");
+    const emptyRow = document.getElementById("noCheckinsRow");
+    if (emptyRow) emptyRow.remove();
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><code>${escapeHtml(t.ticket_id)}</code></td>
+      <td>${escapeHtml(t.booking_ref)}</td>
+      <td>${escapeHtml(t.customer_name)}</td>
+      <td>${escapeHtml(t.movie_title)} <span class="muted">(${escapeHtml(t.screen_name)})</span></td>
+      <td><strong>${escapeHtml(t.seat_code)}</strong> (${escapeHtml(t.seat_class)})</td>
+      <td>${escapeHtml(t.checked_in_at || "")}</td>
+      <td>${escapeHtml(t.checked_in_by || "")}</td>
+    `;
+    tbody.prepend(tr);
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text == null ? "" : String(text);
+    return div.innerHTML;
+  }
+</script>
+{% endblock %}

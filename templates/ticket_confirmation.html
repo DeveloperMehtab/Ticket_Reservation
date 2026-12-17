@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="cinema-stage">
+  <div class="cinema-success-banner no-print">
+    <div>
+      <h2>✅ Booking Confirmed! Digital QR Tickets Ready</h2>
+      <p>
+        Your reservation <strong>{{ booking.booking_ref }}</strong> is confirmed.
+        Present each seat's unique QR code at the cinema entry gate.
+      </p>
+    </div>
+    <div class="ticket-actions" style="margin-top:0;">
+      <button type="button" onclick="window.print()" class="btn-cinema-red">🖨️ Print All Tickets</button>
+      <a href="{{ url_for('my_tickets') }}" class="btn-cinema-ghost">My Tickets</a>
+      <a href="{{ url_for('dashboard') }}" class="btn-cinema-ghost">Browse Shows</a>
+    </div>
+  </div>
+
+  <div class="booking-summary-bar no-print">
+    <div>
+      <span class="summary-metric-label">Booking ID</span>
+      <span class="summary-metric-value">{{ booking.booking_ref }}</span>
+    </div>
+    <div>
+      <span class="summary-metric-label">Confirmation Status</span>
+      <span class="summary-metric-value" style="color:#4ade80;">CONFIRMED</span>
+    </div>
+    <div>
+      <span class="summary-metric-label">Tickets Issued</span>
+      <span class="summary-metric-value">{{ tickets|length }} Seat(s)</span>
+    </div>
+    <div>
+      <span class="summary-metric-label">Transfer Mode</span>
+      <span class="summary-metric-value">{{ booking.delivery_mode }} (₹{{ booking.delivery_charge|int }})</span>
+    </div>
+    <div>
+      <span class="summary-metric-label">Total Booking Amount</span>
+      <span class="summary-metric-value" style="color:#fca5a5;">₹{{ booking.total_amount|int }}</span>
+    </div>
+  </div>
+
+  {% if tickets %}
+    <div class="tickets-stack">
+      {% for t in tickets %}
+        <article class="digital-ticket">
+          <div class="ticket-main">
+            <div>
+              <div class="ticket-brand-row">
+                <span class="ticket-cinema-name">🎬 CineReserve Multiplex &bull; Online Cinema Ticket Reservation System</span>
+                <span class="ticket-status-pill {% if t.status == 'VALID' %}status-valid{% elif t.status == 'USED' %}status-used{% else %}status-cancelled{% endif %}">
+                  CONFIRMED &bull; {{ t.status }}
+                </span>
+              </div>
+              <h3 class="ticket-movie-title">{{ booking.movie_title }}</h3>
+              <div class="ticket-movie-meta">
+                {{ booking.genre }} &bull; {{ booking.language }} &bull; {{ booking.duration }}
+              </div>
+            </div>
+
+            <div class="ticket-details-grid">
+              <div>
+                <span class="ticket-field-label">Ticket ID</span>
+                <span class="ticket-field-value">{{ t.ticket_id }}</span>
+              </div>
+              <div>
+                <span class="ticket-field-label">Booking ID</span>
+                <span class="ticket-field-value">{{ booking.booking_ref }}</span>
+              </div>
+              <div>
+                <span class="ticket-field-label">Customer Name</span>
+                <span class="ticket-field-value">{{ booking.customer_name }}</span>
+              </div>
+              <div>
+                <span class="ticket-field-label">Cinema Screen</span>
+                <span class="ticket-field-value">{{ booking.screen_name }}</span>
+              </div>
+              <div>
+                <span class="ticket-field-label">Show Date</span>
+                <span class="ticket-field-value">{{ booking.show_date }}</span>
+              </div>
+              <div>
+                <span class="ticket-field-label">Show Time</span>
+                <span class="ticket-field-value">{{ booking.show_time }}</span>
+              </div>
+              <div>
+                <span class="ticket-field-label">Seat Class</span>
+                <span class="ticket-field-value">{{ t.seat_class }}</span>
+              </div>
+              <div>
+                <span class="ticket-field-label">Seat Number</span>
+                <span class="ticket-field-value ticket-seat-highlight">{{ t.seat_code }}</span>
+              </div>
+              <div>
+                <span class="ticket-field-label">Individual Ticket Price</span>
+                <span class="ticket-field-value">₹{{ t.ticket_price|int }}</span>
+              </div>
+              <div>
+                <span class="ticket-field-label">Total Booking Amount</span>
+                <span class="ticket-field-value">₹{{ booking.total_amount|int }}</span>
+              </div>
+            </div>
+
+            <div class="ticket-footer-meta">
+              <span>Transfer: {{ booking.delivery_mode }} &bull; Issued: {{ t.generated_at }}</span>
+              <span class="no-print">
+                <a href="{{ url_for('view_ticket', ticket_id=t.ticket_id) }}" class="btn-cinema-ghost" style="padding:5px 10px; font-size:0.8rem;">View / Print Single</a>
+                <a href="{{ url_for('download_ticket_pdf', ticket_id=t.ticket_id) }}" class="btn-cinema-ghost" style="padding:5px 10px; font-size:0.8rem;">Download PDF</a>
+              </span>
+            </div>
+          </div>
+
+          <aside class="ticket-stub">
+            <div class="qr-frame">
+              <img class="qr-img" src="data:image/png;base64,{{ t.qr_image_base64 }}" alt="QR Code for {{ t.ticket_id }}" />
+            </div>
+            <div class="stub-ticket-id">{{ t.ticket_id }}</div>
+            <div class="stub-scan-note">Scan at Entry Gate &bull; Seat {{ t.seat_code }}</div>
+          </aside>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-warning no-print">
+      No individual digital QR tickets were found for this legacy booking.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card narrow-card">
+  <h2>Create New Reservation Account</h2>
+  <p class="muted">Your Login ID and Password will be emailed to you immediately upon registration.</p>
+  <form method="POST" action="{{ url_for('register') }}">
+    <label>Full Name</label>
+    <input type="text" name="full_name" placeholder="e.g., Aritra Saha" required />
+
+    <label>Email Address (Login ID)</label>
+    <input type="email" name="email" placeholder="e.g., student@gnit.ac.in" required />
+
+    <label>Age Group</label>
+    <select name="age_group">
+      <option value="Under 18">Under 18</option>
+      <option value="18-25" selected>18–25</option>
+      <option value="26-40">26–40</option>
+      <option value="41+">41+</option>
+    </select>
+
+    <label>City / Location</label>
+    <input type="text" name="location" placeholder="e.g., Sodepur, Kolkata" required />
+
+    <label>Password</label>
+    <input type="password" name="password" placeholder="Choose a password" required />
+
+    <button type="submit" class="btn-primary full-width">Create Account &amp; Send Email</button>
+  </form>
+</div>
+{% endblock %}

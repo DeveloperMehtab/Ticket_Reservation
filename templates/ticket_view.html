@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="cinema-stage">
+  <div class="ticket-actions no-print" style="margin-top:0; margin-bottom:18px; justify-content:space-between; align-items:center;">
+    <div>
+      <h2 style="margin:0; color:#ffffff;">Digital Cinema Ticket</h2>
+      <p style="margin:4px 0 0; color:#cbd5e1; font-size:0.9rem;">
+        Keep this QR ticket ready for scanning at {{ ticket.screen_name }} entry gate.
+      </p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button type="button" onclick="window.print()" class="btn-cinema-red">🖨️ Print Ticket</button>
+      <a href="{{ url_for('download_ticket_pdf', ticket_id=ticket.ticket_id) }}" class="btn-cinema-ghost">📄 Download Ticket as PDF</a>
+      <a href="{{ url_for('my_tickets') }}" class="btn-cinema-ghost">&larr; Back to My Tickets</a>
+    </div>
+  </div>
+
+  <article class="digital-ticket">
+    <div class="ticket-main">
+      <div>
+        <div class="ticket-brand-row">
+          <span class="ticket-cinema-name">🎬 CineReserve Multiplex &bull; Online Cinema Ticket Reservation System</span>
+          <span class="ticket-status-pill {% if ticket.status == 'VALID' %}status-valid{% elif ticket.status == 'USED' %}status-used{% else %}status-cancelled{% endif %}">
+            CONFIRMED &bull; {{ ticket.status }}
+          </span>
+        </div>
+        <h3 class="ticket-movie-title">{{ ticket.movie_title }}</h3>
+        <div class="ticket-movie-meta">
+          {{ ticket.genre }} &bull; {{ ticket.language }} &bull; {{ ticket.duration }}
+        </div>
+      </div>
+
+      <div class="ticket-details-grid">
+        <div>
+          <span class="ticket-field-label">Unique Ticket ID</span>
+          <span class="ticket-field-value">{{ ticket.ticket_id }}</span>
+        </div>
+        <div>
+          <span class="ticket-field-label">Booking ID</span>
+          <span class="ticket-field-value">{{ ticket.booking_ref }}</span>
+        </div>
+        <div>
+          <span class="ticket-field-label">Customer Name</span>
+          <span class="ticket-field-value">{{ ticket.customer_name }}</span>
+        </div>
+        <div>
+          <span class="ticket-field-label">Cinema Screen</span>
+          <span class="ticket-field-value">{{ ticket.screen_name }}</span>
+        </div>
+        <div>
+          <span class="ticket-field-label">Show Date</span>
+          <span class="ticket-field-value">{{ ticket.show_date }}</span>
+        </div>
+        <div>
+          <span class="ticket-field-label">Show Time</span>
+          <span class="ticket-field-value">{{ ticket.show_time }}</span>
+        </div>
+        <div>
+          <span class="ticket-field-label">Seat Class</span>
+          <span class="ticket-field-value">{{ ticket.seat_class }}</span>
+        </div>
+        <div>
+          <span class="ticket-field-label">Seat Number</span>
+          <span class="ticket-field-value ticket-seat-highlight">{{ ticket.seat_code }}</span>
+        </div>
+        <div>
+          <span class="ticket-field-label">Individual Ticket Price</span>
+          <span class="ticket-field-value">₹{{ ticket.ticket_price|int }}</span>
+        </div>
+        <div>
+          <span class="ticket-field-label">Total Booking Amount</span>
+          <span class="ticket-field-value">₹{{ ticket.total_amount|int }}</span>
+        </div>
+      </div>
+
+      <div class="ticket-footer-meta">
+        <span>Transfer: {{ ticket.delivery_mode }} &bull; Generated: {{ ticket.generated_at }}</span>
+        {% if ticket.checked_in_at %}
+          <span>Checked In: {{ ticket.checked_in_at }}</span>
+        {% else %}
+          <span>Status: Ready for Entry Scan</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <aside class="ticket-stub">
+      <div class="qr-frame">
+        <img class="qr-img" src="data:image/png;base64,{{ ticket.qr_image_base64 }}" alt="QR Code for {{ ticket.ticket_id }}" />
+      </div>
+      <div class="stub-ticket-id">{{ ticket.ticket_id }}</div>
+      <div class="stub-scan-note">Admit One &bull; Seat {{ ticket.seat_code }}</div>
+    </aside>
+  </article>
+</div>
+
+{% if auto_print %}
+<script>
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      window.print();
+    }, 250);
+  });
+</script>
+{% endif %}
+{% endblock %}

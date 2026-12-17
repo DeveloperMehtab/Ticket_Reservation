@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>System Help &amp; Frequently Asked Questions (Q&amp;A)</h2>
+  <p class="muted">Everything you need to know about booking rules, seat quotas, and ticket delivery.</p>
+  <div class="faq-list">
+    {% for q, a in faqs %}
+      <div class="faq-item">
+        <h4>Q: {{ q }}</h4>
+        <p>A: {{ a }}</p>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

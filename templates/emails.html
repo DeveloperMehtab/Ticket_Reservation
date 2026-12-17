@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Simulated Outgoing Emails ({{ session.get('user_email') }})</h2>
+  <p class="muted">Every account registration and ticket confirmation automatically generates an email notification shown here for easy project demonstration.</p>
+  {% if logs %}
+    {% for mail in logs %}
+      <div class="email-card">
+        <div class="email-head">
+          <strong>Subject: {{ mail.subject }}</strong>
+          <span class="muted">{{ mail.sent_at }}</span>
+        </div>
+        <pre class="email-body">{{ mail.body }}</pre>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted">No emails logged yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

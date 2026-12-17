@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero-grid">
+  <section class="card">
+    <h1>Welcome to CineReserve Multiplex</h1>
+    <p class="lead">
+      Book movie tickets online across our <strong>5-screen multiplex</strong> with instant seat selection, holiday calendar visibility, and automated email confirmations.
+    </p>
+    <ul class="feature-list">
+      <li><strong>5 Screens &amp; 3 Seat Classes:</strong> Platinum (₹400), Gold (₹250), and Silver (₹150) with 50% online seat quota.</li>
+      <li><strong>2-Week Show Schedule:</strong> Browse shows up to 14 days ahead (bookings require at least 2 days advance notice).</li>
+      <li><strong>Flexible Multi-Class Booking:</strong> Combine seats across different classes in a single reservation.</li>
+      <li><strong>Delivery Choice:</strong> Free box-office counter pickup or home courier delivery (+₹50).</li>
+    </ul>
+    <p><a href="{{ url_for('help_page') }}">Read Q&amp;A Help Guide &rarr;</a></p>
+  </section>
+
+  <section class="card login-card">
+    <h2>Member Login</h2>
+    <form method="POST" action="{{ url_for('login') }}">
+      <label>Email / Login ID</label>
+      <input type="email" name="email" placeholder="you@example.com" required />
+
+      <label>Password</label>
+      <input type="password" name="password" placeholder="Enter your password" required />
+
+      <button type="submit" class="btn-primary full-width">Login to Reserve</button>
+    </form>
+    <hr />
+    <p class="center-text">
+      New user? <a href="{{ url_for('register') }}"><strong>Create a New Login</strong></a>
+    </p>
+  </section>
+</div>
+{% endblock %}

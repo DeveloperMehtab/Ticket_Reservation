@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="header-row">
+    <div>
+      <h2>14-Day Show Schedule &amp; Holiday Calendar</h2>
+      <p class="muted">Online reservations open 2 to 14 days before showtime. Highlighted dates indicate public/national holidays.</p>
+    </div>
+    <form method="GET" action="{{ url_for('dashboard') }}" class="search-form">
+      <input type="text" name="q" value="{{ movie_query }}" placeholder="Search movie, genre, language..." />
+      <button type="submit" class="btn-primary">Search</button>
+      {% if selected_date or movie_query %}
+        <a href="{{ url_for('dashboard') }}" class="btn-secondary">Reset</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="calendar-strip">
+    {% for day in calendar_days %}
+      <a href="{{ url_for('dashboard', date=day.date, q=movie_query) }}"
+         class="cal-day {% if selected_date == day.date %}active{% endif %} {% if day.holiday %}holiday{% endif %} {% if not day.bookable %}locked{% endif %}">
+        <span class="cal-dow">{{ day.day_name }}</span>
+        <span class="cal-date">{{ day.day_num }}</span>
+        {% if day.holiday %}
+          <span class="badge badge-holiday" title="{{ day.holiday }}">Holiday</span>
+        {% elif not day.bookable %}
+          <span class="badge badge-locked">&lt;2d Lock</span>
+        {% else %}
+          <span class="badge badge-open">Open</span>
+        {% endif %}
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h3>Available Shows ({{ shows|length }})</h3>
+  {% if shows %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Movie</th>
+            <th>Screen</th>
+            <th>Showtime</th>
+            <th>Online Quota Left (50%)</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in shows %}
+            <tr>
+              <td>
+                <strong>{{ s.show_date }}</strong>
+                {% if s.holiday %}
+                  <div class="holiday-note">🎉 {{ s.holiday }}</div>
+                {% endif %}
+              </td>
+              <td>
+                <strong>{{ s.movie_title }}</strong><br />
+                <span class="muted">{{ s.genre }} &bull; {{ s.language }} &bull; {{ s.duration }}</span>
+              </td>
+              <td>{{ s.screen_name }}</td>
+              <td>{{ s.show_time }}</td>
+              <td>{{ s.online_available }} / {{ s.online_capacity }} seats</td>
+              <td>
+                {% if s.is_bookable and s.online_available > 0 %}
+                  <a href="{{ url_for('book_show', show_id=s.id) }}" class="btn-primary btn-sm">Select Seats</a>
+                {% elif not s.is_bookable %}
+                  <span class="status-pill status-warn">Closed (&lt;2 Days)</span>
+                {% else %}
+                  <span class="status-pill status-full">Sold Out</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No shows matched your filter.</p>
+  {% endif %}
+</div>
+{% endblock %}
